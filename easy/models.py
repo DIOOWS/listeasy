@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_HALF_UP
@@ -215,6 +216,9 @@ class Item(db.Model):
     description = db.Column(db.String(200), nullable=False)
     service_type = db.Column(db.String(20))
     used_parts = db.Column(db.Text, default='')
+    activities_json = db.Column(db.Text)
+    materials = db.Column(db.Text)
+    service_notes = db.Column(db.Text)
     quantity = db.Column(db.Numeric(10, 2), nullable=False, default=1)
     unit_price = db.Column(db.Numeric(12, 2), nullable=False)
     responsible = db.Column(db.String(120), default='')
@@ -224,6 +228,14 @@ class Item(db.Model):
     @property
     def total(self):
         return (self.quantity * self.unit_price).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP)
+
+    @property
+    def activities(self):
+        try:
+            rows = json.loads(self.activities_json or '[]')
+        except (ValueError, TypeError):
+            return []
+        return [row for row in rows if isinstance(row, str) and row.strip()] if isinstance(rows, list) else []
 
 class Check(db.Model):
     __tablename__ = 'ecs_checks'

@@ -1,0 +1,18 @@
+{% macro service_fields(form, key) %}
+<div class="form-grid">{% for name in ['service_type','responsible'] %}<div class="field"><label for="{{ key }}-{{ name }}">{{ form[name].label.text }}</label>{{ form[name](id=key ~ '-' ~ name,class_='input') }}{% for error in form[name].errors %}<div class="error-text">{{ error }}</div>{% endfor %}</div>{% endfor %}</div>
+<div class="activity-editor" data-activity-editor>
+<h3>Serviços a executar</h3><p class="muted">Uma atividade por campo. Use os botões de recuo para alinhar o texto.</p>
+<div data-activity-list>{% for entry in form.activities %}
+<div class="activity-row" data-activity-row><label for="{{ key }}-activity-{{ loop.index0 }}">Atividade {{ loop.index }}</label>
+<div class="activity-tools"><button type="button" class="button secondary" data-indent="out">← Diminuir recuo</button><button type="button" class="button secondary" data-indent="in">Aumentar recuo →</button><button type="button" class="button secondary danger" data-remove-activity>Remover atividade</button></div>
+{{ entry(class_='input activity-text', id=key ~ '-activity-' ~ loop.index0, rows=2) }}{% for error in entry.errors %}<div class="error-text">{{ error }}</div>{% endfor %}</div>
+{% endfor %}</div><button type="button" class="button secondary" data-add-activity>+ Adicionar atividade</button></div>
+<div class="form-grid">{% for name in ['materials','service_notes'] %}<div class="field"><label for="{{ key }}-{{ name }}">{{ form[name].label.text }}</label>{{ form[name](id=key ~ '-' ~ name,class_='input',rows=4) }}{% for error in form[name].errors %}<div class="error-text">{{ error }}</div>{% endfor %}</div>{% endfor %}</div>
+{% if form.used_parts.data %}<details class="legacy-service-text"><summary>Texto anterior — revisar e organizar</summary><p class="muted">Seu texto foi preservado. Separe as atividades e os materiais nos campos acima; depois você pode limpar este campo.</p><label for="{{ key }}-legacy">Texto anterior — serviços e peças</label>{{ form.used_parts(id=key ~ '-legacy',class_='input',rows=5) }}{% for error in form.used_parts.errors %}<div class="error-text">{{ error }}</div>{% endfor %}</details>{% endif %}
+{% endmacro %}
+{% macro service_content(item) %}
+{% if item.activities %}<h4>Serviços a executar</h4><ul class="service-activities">{% for activity in item.activities %}<li><span class="activity-mark" aria-hidden="true">☐</span><span class="service-preserve">{{ activity }}</span></li>{% endfor %}</ul>{% endif %}
+{% if item.materials %}<h4>Peças e materiais</h4><p class="service-preserve">{{ item.materials }}</p>{% endif %}
+{% if item.service_notes %}<h4>Observações</h4><p class="service-preserve">{{ item.service_notes }}</p>{% endif %}
+{% if item.used_parts %}<h4>Texto anterior — serviços e peças</h4><p class="service-preserve">{{ item.used_parts }}</p>{% endif %}
+{% endmacro %}

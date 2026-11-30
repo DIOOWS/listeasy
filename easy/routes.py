@@ -1,4 +1,5 @@
 import csv
+import json
 import io
 import re
 from datetime import datetime, timedelta, date, timezone
@@ -160,11 +161,15 @@ def dashboard():
         func.count(case((active & (Order.due_date == day), 1))),
         func.count(case((active & (Order.due_date < day), 1))),
         func.count(case((active & ready, 1))),
-        func.count(case((condition, 1)))).select_from(Order).join(Client).outerjoin(Vehicle)).one()
+        func.count(case((condition, 1)))).select_from(Order).join(Client, Order.client_id == Client.id).outerjoin(Vehicle, Order.vehicle_id == Vehicle.id)).one()
     counts = dict(zip(['open', 'today', 'late', 'ready'], totals[:4]))
-    query = db.select(Order).join(Client).outerjoin(Vehicle).where(condition).options(
+    # Join the vehicle of this OS, never every vehicle of the customer. The
+    # latter duplicates rows, inflates KPIs and consumes the pagination limit.
+    query = db.select(Order).join(Client, Order.client_id == Client.id).outerjoin(Vehicle, Order.vehicle_id == Vehicle.id).where(condition).options(
         db.joinedload(Order.vehicle), db.joinedload(Order.client), selectinload(Order.items))
-    page = db.paginate(query.order_by(Order.due_date.asc().nulls_last(), Order.id),
+    priority = case((Order.due_date < day, 1), (ready, 2),
+                    (Order.workshop_status == 'Em serviço', 0), else_=3)
+    page = db.paginate(query.order_by(priority, Order.due_date.asc().nulls_last(), Order.id),
                        per_page=24, error_out=False, count=False)
     page.total = totals[4]
     return render_template('dashboard.html', orders=page.items, page=page, counts=counts, view=view, q=q)
@@ -522,7 +527,7 @@ def configure_flow_correction(form):
     form.corrected_status.choices = [('', 'Manter status atual')] + [(status, status) for status in STATUSES]
 
 
-def render_order(order, data_form=None, cover_form=None, edit_forms=None):
+def render_order(order, data_form=None, cover_form=None, edit_forms=None, service_form=None):
     related = linked_order(order)
     data_form = data_form or OrderForm(formdata=None, obj=order, version=str(order.version))
     order_choices(data_form, order)
@@ -536,16 +541,16 @@ def render_order(order, data_form=None, cover_form=None, edit_forms=None):
     status_form.status.choices = [(x, x) for x in STATUSES if x not in ('Faturado', 'Recebido')]
     forms = {}
     for item in order.items:
-        cls = ServiceForm if item.service_type else ItemForm
+        cls = ServiceForm if item.kind == 'servico' else ItemForm
         form = cls(formdata=None, obj=item, version=str(order.version))
-        if item.service_type: form.service_type.data = item.description
+        if item.kind == 'servico': form.service_type.data = item.description
         forms[item.id] = form
     forms.update(edit_forms or {})
     return render_template('order.html', order=order, related_order=related,
         data_form=data_form, cover_form=cover_form or CoverForm(formdata=None, version=str(order.version)),
         status_form=status_form, finalized_form=FinalizedForm(formdata=None, finalized=order.finalized, version=str(order.version)),
         item_form=ItemForm(formdata=None, version=str(order.version)),
-        service_form=ServiceForm(formdata=None, version=str(order.version)), edit_forms=forms,
+        service_form=service_form or ServiceForm(formdata=None, version=str(order.version)), edit_forms=forms,
         photo_form=PhotoForm(formdata=None, version=str(order.version)),
         photos_enabled=bool(current_app.config['CLOUDINARY_URL']))
 
@@ -775,17 +780,30 @@ def service_category(title):
     return {'Refrigeração': 'refrigeracao', 'Estrutura': 'estrutura'}.get(title, 'personalizado')
 
 
+def save_service_fields(item, form):
+    # Do not overwrite an existing field when an older client omits it.
+    if 'materials' in request.form:
+        item.materials = form.materials.data or ''
+    if 'service_notes' in request.form:
+        item.service_notes = form.service_notes.data or ''
+    if 'used_parts' in request.form:
+        item.used_parts = form.used_parts.data or ''
+    if any(key.startswith('activities-') for key in request.form):
+        item.activities_json = json.dumps([row for row in form.activities.data if row and row.strip()], ensure_ascii=False)
+
+
 @web.post('/ordens/<int:ident>/servicos')
 @login_required
 def service_add(ident):
     order=get_order(ident);mutable(order);form=ServiceForm()
     if not form.validate_on_submit():
-        abort(400,description='Confira o tipo de serviço, peças utilizadas e profissional responsável.')
+        return render_order(order, service_form=form), 400
     title = service_title(form.service_type.data)
     service_type = service_category(title)
     item=Item(order=order,kind='servico',service_type=service_type,description=title,
               used_parts=(form.used_parts.data or '').strip(),responsible=(form.responsible.data or '').strip(),
               quantity=1,unit_price=Decimal('0'),done=False)
+    save_service_fields(item, form)
     db.session.add(item);event(order,f'Serviço {title} cadastrado.');db.session.commit()
     flash('Serviço salvo.','success');return redirect(url_for('web.order_detail',ident=ident))
 
@@ -806,7 +824,7 @@ def item_edit(ident,item_id):
     if item.order_id!=ident:abort(404)
     if request.method == 'GET':
         return redirect(url_for('web.order_detail', ident=ident, tab='items-panel'))
-    if item.service_type:
+    if item.service_type or (item.kind == 'servico' and 'service_type' in request.form):
         form=ServiceForm(obj=item)
         if request.method == 'GET':
             form.version.data = str(order.version)
@@ -815,7 +833,7 @@ def item_edit(ident,item_id):
             mutable(order)
             item.description = service_title(form.service_type.data)
             item.service_type = service_category(item.description)
-            item.used_parts=(form.used_parts.data or '').strip()
+            save_service_fields(item, form)
             item.responsible=(form.responsible.data or '').strip()
             event(order,f'Serviço atualizado: {item.description}.');db.session.commit()
             flash('Serviço salvo.','success');return redirect(url_for('web.order_detail',ident=ident))
@@ -997,11 +1015,11 @@ def report_export():
     if len(rows)>10000:abort(400,description='Filtre o período para exportar até 10 mil OS.')
     book=Workbook();sheet=book.active;sheet.title='Ordens de serviço'
     sheet.append(['OS','Cliente','Placa','Frota','Entrada','Previsão entrega','Entrega real','Status','Serviços','Peças','Desconto','Total','Aprovação','Início do serviço','Pronto','Faturamento','Recebimento','Etapa do fluxo','Registro da entrada','Registro da aprovação','Registro do início','Registro pronto','Registro da saída','Registro do faturamento','Registro do recebimento','Último movimento de status','Financeiro','Finalizado','Prazo equipe'])
-    items=book.create_sheet('Serviços e peças');items.append(['OS','Tipo','Descrição','Quantidade','Valor unitário','Total','Responsável','Concluído','Tipo de serviço','Peças utilizadas'])
+    items=book.create_sheet('Serviços e peças');items.append(['OS','Tipo','Descrição','Quantidade','Valor unitário','Total','Responsável','Concluído','Tipo de serviço','Peças utilizadas','Serviços a executar','Peças e materiais','Observações do serviço'])
     checks=book.create_sheet('Checklist');checks.append(['OS','Etapa','Item','Resultado','Observações'])
     for order in rows:
         sheet.append([safe_cell(x) for x in [order.number,order.client.name,order.plate,order.fleet,order.entry_date,order.due_date,order.delivered_date,order.workshop_status,order.subtotal('servico'),order.subtotal('peca'),order.discount,order.total,order.approved_date,order.started_date,order.ready_date,order.invoiced_date,order.received_date,order.flow_label,*[current_app.jinja_env.filters['localtime'](stamp) if stamp else '' for stamp in [order.entered_at,order.approved_at,order.started_at,order.ready_at,order.delivered_at,order.invoiced_at,order.received_at,order.status_changed_at]],order.finance_label,'Sim' if order.finalized else 'Não',order.workshop_due_date]])
-        for item in order.items:items.append([safe_cell(x) for x in [order.number,item.kind,item.description,item.quantity,item.unit_price,item.total,item.responsible,'Sim' if item.done else 'Não',item.service_type or '',item.used_parts or '']])
+        for item in order.items:items.append([safe_cell(x) for x in [order.number,item.kind,item.description,item.quantity,item.unit_price,item.total,item.responsible,'Sim' if item.done else 'Não',item.service_type or '',item.used_parts or '', '\n'.join(item.activities),item.materials or '',item.service_notes or '']])
         for check in order.checks:checks.append([safe_cell(x) for x in [order.number,check.stage,check.label,check.result,check.notes]])
     from openpyxl.styles import Font, PatternFill
     for ws in book:

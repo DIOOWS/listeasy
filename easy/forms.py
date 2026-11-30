@@ -1,7 +1,7 @@
 from decimal import Decimal
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileRequired
-from wtforms import StringField, PasswordField, TextAreaField, SelectField, DateField, TimeField, IntegerField, DecimalField, BooleanField, HiddenField
+from wtforms import StringField, PasswordField, TextAreaField, SelectField, DateField, TimeField, IntegerField, DecimalField, BooleanField, HiddenField, FieldList
 from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional, Regexp
 
 from .media import optimize_upload
@@ -56,8 +56,11 @@ class ItemForm(FlaskForm):
     version = HiddenField()
 
 class ServiceForm(FlaskForm):
-    service_type = StringField('Tipo do serviço', validators=[Optional(), Length(max=200)], render_kw={'placeholder': 'Escreva o serviço realizado'})
-    used_parts = TextAreaField('Peças utilizadas', validators=[Optional(), Length(max=5000)], render_kw={'placeholder':'Escreva as peças utilizadas'})
+    service_type = StringField('Tipo de serviço', validators=[Optional(), Length(max=200)], render_kw={'placeholder': 'Ex.: Estrutura e reparos no baú'})
+    activities = FieldList(TextAreaField('Atividade', validators=[Optional(), Length(max=5000)]), min_entries=1, max_entries=100)
+    materials = TextAreaField('Peças e materiais', validators=[Optional(), Length(max=5000)])
+    service_notes = TextAreaField('Observações', validators=[Optional(), Length(max=5000)])
+    used_parts = TextAreaField('Texto anterior — serviços e peças', validators=[Optional(), Length(max=5000)])
     responsible = StringField('Profissional responsável', validators=[Optional(), Length(max=120)], render_kw={'placeholder':'Nome do profissional'})
     version = HiddenField()
 
