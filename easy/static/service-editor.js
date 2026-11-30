@@ -34,7 +34,7 @@
  synchronize();
  document.addEventListener('click',event=>{
   const button=event.target.closest('[data-indent]');if(!button)return;
-  const input=button.closest('[data-activity-editor]')?.querySelector('textarea[name="activities_text"]');if(!input)return;
+  const input=button.closest('[data-text-editor],[data-activity-editor]')?.querySelector('textarea');if(!input)return;
   const text=input.value,start=input.selectionStart,end=input.selectionEnd;
   const lineStart=start===0?0:text.lastIndexOf('\n',start-1)+1;
   const lineEnd=text.indexOf('\n',end);

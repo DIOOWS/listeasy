@@ -1,18 +1,25 @@
 {% macro service_fields(form, key) %}
 <div class="form-grid">{% for name in ['service_type','responsible'] %}<div class="field"><label for="{{ key }}-{{ name }}">{{ form[name].label.text }}</label>{{ form[name](id=key ~ '-' ~ name,class_='input') }}{% for error in form[name].errors %}<div class="error-text">{{ error }}</div>{% endfor %}</div>{% endfor %}</div>
-<div class="activity-editor" data-activity-editor>
+<div class="activity-editor" data-activity-editor data-text-editor>
 <label class="activity-label" for="{{ key }}-activities-text">Serviços a executar</label>
 <p class="muted">Escreva ou cole a lista. Pressione Enter para separar as atividades.</p>
 <div class="activity-tools"><button type="button" class="button secondary" data-indent="out">← Diminuir recuo</button><button type="button" class="button secondary" data-indent="in">Aumentar recuo →</button></div>
 {{ form.activities_text(id=key ~ '-activities-text',class_='input activity-text',rows=10,placeholder='Trocar fender\nRecuperar e pintar a porta de correr LD\nConferir a vedação') }}
 {% for error in form.activities_text.errors %}<div class="error-text">{{ error }}</div>{% endfor %}
 </div>
-<div class="form-grid">{% for name in ['materials','service_notes'] %}<div class="field"><label for="{{ key }}-{{ name }}">{{ form[name].label.text }}</label>{{ form[name](id=key ~ '-' ~ name,class_='input',rows=4) }}{% for error in form[name].errors %}<div class="error-text">{{ error }}</div>{% endfor %}</div>{% endfor %}</div>
+<div class="activity-editor materials-editor" data-text-editor>
+<label class="activity-label" for="{{ key }}-materials">Peças e materiais</label>
+<p class="muted">Escreva ou cole a lista. Pressione Enter para separar as peças e materiais.</p>
+<div class="activity-tools"><button type="button" class="button secondary" data-indent="out">← Diminuir recuo</button><button type="button" class="button secondary" data-indent="in">Aumentar recuo →</button></div>
+{{ form.materials(id=key ~ '-materials',class_='input activity-text',rows=8,placeholder='Maçaneta interna LD — 1 unidade\nBorracha de vedação — 2 metros\nParafusos — 10 unidades') }}
+{% for error in form.materials.errors %}<div class="error-text">{{ error }}</div>{% endfor %}
+</div>
+<div class="field"><label for="{{ key }}-service-notes">{{ form.service_notes.label.text }}</label>{{ form.service_notes(id=key ~ '-service-notes',class_='input',rows=3) }}{% for error in form.service_notes.errors %}<div class="error-text">{{ error }}</div>{% endfor %}</div>
 {% if form.used_parts.data %}<details class="legacy-service-text"><summary>Texto anterior — revisar e organizar</summary><p class="muted">Seu texto foi preservado. Separe as atividades e os materiais nos campos acima; depois você pode limpar este campo.</p><label for="{{ key }}-legacy">Texto anterior — serviços e peças</label>{{ form.used_parts(id=key ~ '-legacy',class_='input',rows=5) }}{% for error in form.used_parts.errors %}<div class="error-text">{{ error }}</div>{% endfor %}</details>{% endif %}
 {% endmacro %}
 {% macro service_content(item) %}
 {% if item.activity_lines %}<h4>Serviços a executar</h4><ul class="service-activities">{% for activity in item.activity_lines %}<li class="service-preserve">{{ activity }}</li>{% endfor %}</ul>{% endif %}
-{% if item.materials %}<h4>Peças e materiais</h4><p class="service-preserve">{{ item.materials }}</p>{% endif %}
+{% if item.materials|default('',true)|trim %}<h4>Peças e materiais</h4><ul class="service-activities material-lines">{% for line in item.materials.splitlines() if line|trim %}<li class="service-preserve">{{ line }}</li>{% endfor %}</ul>{% endif %}
 {% if item.service_notes %}<h4>Observações</h4><p class="service-preserve">{{ item.service_notes }}</p>{% endif %}
 {% if item.used_parts %}<h4>Texto anterior — serviços e peças</h4><p class="service-preserve">{{ item.used_parts }}</p>{% endif %}
 {% endmacro %}
