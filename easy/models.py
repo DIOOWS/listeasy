@@ -237,6 +237,10 @@ class Item(db.Model):
             return []
         return [row for row in rows if isinstance(row, str) and row.strip()] if isinstance(rows, list) else []
 
+    @property
+    def activity_lines(self):
+        return [line for activity in self.activities for line in activity.splitlines() if line.strip()]
+
 class Check(db.Model):
     __tablename__ = 'ecs_checks'
     id = db.Column(db.Integer, primary_key=True)

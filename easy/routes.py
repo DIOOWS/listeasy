@@ -543,7 +543,9 @@ def render_order(order, data_form=None, cover_form=None, edit_forms=None, servic
     for item in order.items:
         cls = ServiceForm if item.kind == 'servico' else ItemForm
         form = cls(formdata=None, obj=item, version=str(order.version))
-        if item.kind == 'servico': form.service_type.data = item.description
+        if item.kind == 'servico':
+            form.service_type.data = item.description
+            form.activities_text.data = '\n'.join(item.activities)
         forms[item.id] = form
     forms.update(edit_forms or {})
     return render_template('order.html', order=order, related_order=related,
@@ -788,7 +790,9 @@ def save_service_fields(item, form):
         item.service_notes = form.service_notes.data or ''
     if 'used_parts' in request.form:
         item.used_parts = form.used_parts.data or ''
-    if any(key.startswith('activities-') for key in request.form):
+    if 'activities_text' in request.form:
+        item.activities_json = json.dumps([line for line in (form.activities_text.data or '').splitlines() if line.strip()], ensure_ascii=False)
+    elif any(key.startswith('activities-') for key in request.form):
         item.activities_json = json.dumps([row for row in form.activities.data if row and row.strip()], ensure_ascii=False)
 
 
