@@ -6,7 +6,7 @@
 <title>Painel da Oficina · Modo TV</title>
 <link rel="stylesheet" href="{{ url_for('static',filename='workshop_tv.css',v=18) }}">
 <script src="{{ url_for('static',filename='workshop_tv.js',v=7) }}" defer></script>
-<link rel="stylesheet" href="{{ url_for('static',filename='service-editor.css',v=31) }}"></head>
+<link rel="stylesheet" href="{{ url_for('static',filename='service-editor.css',v=32) }}"></head>
 <body class="{{ 'tv-admin' if current_user.role == 'admin' else 'tv-team' }}">
 <header class="tv-header">
   <div class="tv-brand"><img src="{{ url_for('static',filename='logo.png') }}" alt="Easy Assistência 24h"></div>

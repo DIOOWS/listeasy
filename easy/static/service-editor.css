@@ -3,3 +3,12 @@
 
 /* One text area. One native bullet in read-only views; checkboxes only on paper. */
 .activity-label{font-size:16px;font-weight:750;display:block}.activity-editor .activity-text{min-height:220px;width:100%;line-height:1.6}.service-activities{list-style:disc;padding-left:22px}.service-activities li{display:list-item;margin:5px 0;padding-left:3px}.service-preserve{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+
+/* Editors live in native dialogs and do not occupy space in the service list. */
+dialog.service-modal:not([open]){display:none!important}
+dialog.service-modal{width:min(820px,calc(100vw - 24px));max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:22px;border:1px solid #cdd8e5;border-radius:12px;color:#17212e;background:#fff;box-sizing:border-box}
+dialog.service-modal::backdrop{background:#142a4599}
+.service-modal-heading{align-items:center;gap:16px;border-bottom:1px solid #e0e6ed;padding-bottom:14px;margin-bottom:20px}
+.service-modal-heading h2{margin:0;font-size:21px}.service-modal-actions{padding-top:12px;border-top:1px solid #e0e6ed}.service-modal .actions{gap:10px}.service-modal .activity-editor{margin-top:12px}
+@media(max-width:570px){dialog.service-modal{padding:16px;max-height:94dvh}.service-modal .form-grid{grid-template-columns:minmax(0,1fr)}}
+@media print{dialog.service-modal{display:none!important}}
