@@ -1050,6 +1050,23 @@ def order_mechanic_checklist(ident):
         parts=[item for item in order.items if item.kind == 'peca'])
 
 
+@web.get('/ordens/<int:ident>/ordem-compra')
+@admin_required
+def order_purchase(ident):
+    order = get_order(ident, options=[db.joinedload(Order.vehicle),
+        db.joinedload(Order.client), selectinload(Order.items)])
+    materials = []
+    for item in order.items:
+        # The old used_parts field can contain service instructions. Only use
+        # explicitly separated materials and actual part records here.
+        if item.kind == 'peca':
+            materials.append({'description': item.description, 'quantity': item.quantity})
+        for line in (item.materials or '').splitlines():
+            if line.strip():
+                materials.append({'description': line, 'quantity': None})
+    return render_template('purchase_order.html', order=order, materials=materials)
+
+
 @web.get('/ordens/<int:ident>/imprimir')
 @login_required
 def order_print(ident):
@@ -1096,3 +1113,4 @@ def service_worker():
 @login_required
 def install():
     return render_template('install.html')
+

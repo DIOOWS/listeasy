@@ -34,7 +34,10 @@
   {% endif %}
   <div class="tv-services-heading"><h4>Serviços e materiais</h4>
     {% if current_user.role == 'admin' %}
+    <div class="tv-print-actions">
     <a class="tv-checklist-print" href="{{ url_for('web.order_mechanic_checklist',ident=order.id) }}" target="_blank" rel="noopener" aria-label="Imprimir checklist dos serviços da OS {{ order.number }}">Imprimir checklist / PDF</a>
+    <a class="tv-checklist-print" href="{{ url_for('web.order_purchase',ident=order.id) }}" target="_blank" rel="noopener" aria-label="Imprimir ordem de compra dos materiais da OS {{ order.number }}">Imprimir ordem de compra</a>
+    </div>
     {% endif %}
   </div>
   {% for item in order.items %}
@@ -70,3 +73,4 @@
   {% endif %}
 </section>
 </div>
+
