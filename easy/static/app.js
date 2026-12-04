@@ -1,6 +1,6 @@
 'use strict';
 (() => {
- const pages=new Map(), warming=new Set(), media=matchMedia('(min-width:701px)');
+ const pages=new Map(), warming=new Set(), photoBatches=new WeakMap(), media=matchMedia('(min-width:701px)');
  let navigation=null, sequence=0, generation=0, saving=false, installation=null, visibleURL=location.href;
  const TTL=15000;
  const authenticated=()=>document.body.classList.contains('authenticated');
@@ -126,6 +126,10 @@
  async function submit(form,button){
   if(saving)return;
   if(navigator.onLine===false){notice(form,'Sem conexão. Seu preenchimento permanece aqui; conecte-se para salvar.',true);return;}
+  const photoFiles=form.matches('[data-photo-batch]')?[...(form.elements.namedItem('file')?.files||[])]:[];
+  if(photoFiles.some(file=>file.size>8*1024*1024)){notice(form,'Cada foto deve ter até 8 MB. Remova os arquivos maiores e tente novamente.',true);return;}
+  let batch=photoFiles.length?photoBatches.get(form):null;
+  if(photoFiles.length&&(!batch||batch.files.length!==photoFiles.length||batch.files.some((file,i)=>file!==photoFiles[i]))){batch={files:photoFiles,index:0};photoBatches.set(form,batch);}
   saving=true;generation++;pages.clear();navigation?.abort();sequence++;clearLoading();
   const data=new FormData(form);
   // FormData(form) não inclui o botão: preserva toggle/remove e outras ações.
@@ -137,14 +141,30 @@
   if(button){button.disabled=true;button.setAttribute('aria-busy','true');if(button.classList.contains('icon-button'))button.innerHTML='<span class="button-spinner" aria-hidden="true"></span>';else button.textContent='Salvando…';}
   notice(form,'Salvando…');
   try{
-   const page=await readPage(formURL(form),{method:'POST',body:data});
-   const doc=new DOMParser().parseFromString(page.html,'text/html');
-   const error=doc.querySelector('main .alert.error, main .error-text');
-   if(error)throw Error(error.textContent.trim());
-   if(authenticated()&&!doc.body.classList.contains('authenticated')&&key(formURL(form))!=='/logout'){
-    notice(form,'Sua sessão expirou. Entre novamente para salvar.',true);
-    const login=document.createElement('a');login.href='/login';login.textContent='Entrar novamente';form.querySelector('.request-message').append(' ',login);return;
-   }
+   let page;
+   do {
+    const body=batch?new FormData(form):data;
+    if(batch){
+     body.set('file',batch.files[batch.index]);
+     const progress='Enviando foto '+(batch.index+1)+' de '+batch.files.length+'…';
+     notice(form,progress);if(button)button.textContent=progress;
+    }
+    page=await readPage(formURL(form),{method:'POST',body});
+    const doc=new DOMParser().parseFromString(page.html,'text/html');
+    const error=doc.querySelector('main .alert.error, main .error-text');
+    if(error)throw Error(error.textContent.trim());
+    if(authenticated()&&!doc.body.classList.contains('authenticated')&&key(formURL(form))!=='/logout'){
+     notice(form,'Sua sessão expirou. Entre novamente para salvar.',true);
+     const login=document.createElement('a');login.href='/login';login.textContent='Entrar novamente';form.querySelector('.request-message').append(' ',login);return;
+    }
+    if(batch){
+     const fresh=[...doc.querySelectorAll('form')].find(candidate=>formKey(candidate)===formKey(form));
+     const version=fresh?.elements.namedItem('version')?.value;
+     if(version)document.querySelectorAll('main.container input[name="version"]').forEach(input=>input.value=version);
+     batch.index++;
+    }
+   } while(batch&&batch.index<batch.files.length);
+   if(batch)photoBatches.delete(form);
    pages.clear();
    const same=key(page.url)===key(location.href);
    if(!same)history.pushState({},'',page.url);
@@ -152,10 +172,11 @@
    if(same){
     document.querySelectorAll('details').forEach(row=>{if(opened.includes(row.className+'|'+row.querySelector('summary')?.textContent))row.open=true;});
     const fresh=[...document.querySelectorAll('form')].find(candidate=>formKey(candidate)===formKey(form));
-    if(fresh)notice(fresh,'Salvo.');
+    if(fresh)notice(fresh,batch?batch.files.length+' foto(s) anexada(s).':'Salvo.');
    }
   }catch(error){
-   notice(form,navigator.onLine===false?'A conexão caiu. Não foi possível confirmar o salvamento. Confira a OS antes de repetir.':error.message+' Seu preenchimento foi mantido.',true);
+   const batchProgress=batch?batch.index+' de '+batch.files.length+' foto(s) enviada(s). Clique novamente para enviar as restantes. ':'';
+   notice(form,batchProgress+(navigator.onLine===false?'A conexão caiu. Não foi possível confirmar o salvamento. Confira a OS antes de repetir.':error.message+' Seu preenchimento foi mantido.'),true);
   }finally{
    saving=false;form.removeAttribute('aria-busy');delete form.dataset.sending;
    if(button){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML=originalLabel;}
@@ -265,3 +286,4 @@
  if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
  initialize();
 })();
+

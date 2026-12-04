@@ -869,11 +869,13 @@ def item_action(ident,item_id):
 
 @web.post('/ordens/<int:ident>/fotos')
 @login_required
-@limiter.limit('20 per hour')
+@limiter.limit('200 per hour')
 def photo_add(ident):
     order=get_order(ident);mutable(order)
     if not current_app.config['CLOUDINARY_URL']:
         flash('Configure o armazenamento de fotos para habilitar os anexos.','error');return redirect(url_for('web.order_detail',ident=ident))
+    if len(request.files.getlist('file')) > 1:
+        abort(400, description='Envie as fotos pela seleção múltipla com o JavaScript ativado.')
     form=PhotoForm()
     if not form.validate_on_submit():abort(400)
     from PIL import Image, UnidentifiedImageError
@@ -1113,4 +1115,5 @@ def service_worker():
 @login_required
 def install():
     return render_template('install.html')
+
 

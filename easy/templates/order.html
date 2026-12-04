@@ -47,7 +47,7 @@
   </form>
 </div>
 {% endif %}
-</figure>{% else %}<p class="muted">Nenhuma foto anexada.</p>{% endfor %}</div>{% if photos_enabled %}<form method="post" enctype="multipart/form-data" action="{{ url_for('web.photo_add',ident=order.id) }}">{{ photo_form.hidden_tag() }}<div class="form-grid"><div class="field">{{ photo_form.file.label }}{{ photo_form.file(class_="input",accept="image/jpeg,image/png,image/webp",capture="environment") }}</div>{{ field(photo_form.stage) }}{{ field(photo_form.caption) }}</div><button class="button">Adicionar foto ao atendimento</button></form>{% elif not photos_enabled %}<p class="muted">O envio de fotos será liberado após configurar o armazenamento.</p>{% endif %}</div>
+</figure>{% else %}<p class="muted">Nenhuma foto anexada.</p>{% endfor %}</div>{% if photos_enabled %}<form method="post" enctype="multipart/form-data" action="{{ url_for('web.photo_add',ident=order.id) }}" data-photo-batch>{{ photo_form.hidden_tag() }}<div class="form-grid"><div class="field"><label for="{{ photo_form.file.id }}">Fotos (JPEG, PNG ou WebP, até 8 MB por foto)</label>{{ photo_form.file(class_="input",accept="image/jpeg,image/png,image/webp",multiple=True) }}<p class="muted">Selecione uma ou várias imagens. A etapa e a descrição serão aplicadas a todas as fotos selecionadas.</p></div>{{ field(photo_form.stage) }}{{ field(photo_form.caption) }}</div><button class="button">Adicionar fotos ao atendimento</button></form>{% elif not photos_enabled %}<p class="muted">O envio de fotos será liberado após configurar o armazenamento.</p>{% endif %}</div>
 <div id="history-panel" role="tabpanel" aria-labelledby="tab-history" data-panel hidden><h2>Histórico do atendimento</h2>{% for e in order.events %}<div class="history-row"><div>{{ e.description }}</div><div class="muted">{{ e.user.name }} · {{ e.created_at|localtime }}</div></div>{% endfor %}</div></section><dialog id="photo-dialog" aria-labelledby="photo-dialog-title">
   <div class="heading small">
     <h2 id="photo-dialog-title">Foto da OS</h2>
@@ -81,3 +81,4 @@
   {% endif %}
 </dialog>
 {% endblock %}
+
