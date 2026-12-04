@@ -41,7 +41,6 @@
     {% endif %}
   </div>
   {% for item in order.items %}
-    <div class="tv-detail-text"><strong>{{ 'Tipo de serviço: ' if item.kind=='servico' else 'Peça / material: ' }}{{ item.description }}</strong>{% if item.kind == 'servico' %} · {{ 'Concluído' if item.done else 'Pendente' }}{% endif %}</div>
     {% if item.responsible|default('', true)|trim %}<p class="tv-detail-text">Responsável: {{ item.responsible }}</p>{% endif %}
     {{ service_content(item) }}
     {% if item.unit_price %}<p class="tv-detail-text">{{ item.quantity }} × {{ item.unit_price|brl }} = {{ item.total|brl }}</p>{% endif %}
